@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Online Course Platform</title>
+
+  <!-- Bootstrap -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+  <link rel="stylesheet" href="/css/styles.css">
+  <style>
+    body {
+      background-color: #f8f9fa;
+      font-family: 'Poppins', sans-serif;
+    }
+    .navbar-brand i { margin-right: 8px; }
+    .hero {
+      background: linear-gradient(135deg, #007bff, #0056b3);
+      color: white;
+      border-radius: 10px;
+      padding: 40px 20px;
+    }
+    .card {
+      border-radius: 12px;
+    }
+    .btn-primary {
+      background-color: #007bff;
+      border: none;
+    }
+    .btn-primary:hover {
+      background-color: #0056b3;
+    }
+  </style>
+</head>
+
+<body>
+  <!-- ✅ Navbar -->
+  <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+    <div class="container-fluid">
+      <a class="navbar-brand" href="/">
+        <i class="bi bi-mortarboard-fill"></i> Online Course Platform
+      </a>
+      <div class="d-flex">
+        <a class="btn btn-outline-light me-2" href="/register.html">Register</a>
+        <a class="btn btn-outline-light me-2" href="/login.html">Login</a>
+        <a class="btn btn-outline-light" href="/dashboard.html">Dashboard</a>
+      </div>
+    </div>
+  </nav>
+
+  <!-- ✅ Main Content -->
+  <main class="container mt-5">
+    <!-- Hero -->
+    <section class="hero text-center mb-5">
+      <h2 class="fw-bold">Learn and Teach with Ease</h2>
+      <p class="lead mb-0">Students can enroll in courses, and Instructors can create and manage them.</p>
+    </section>
+
+    <!-- Courses Section -->
+    <section class="card shadow mb-5">
+      <div class="card-header bg-primary text-white d-flex align-items-center">
+        <i class="bi bi-book me-2"></i>
+        <h4 class="mb-0">Available Courses</h4>
+      </div>
+      <div class="card-body" id="courseList"></div>
+      <p id="courseMsg" class="text-center text-muted mb-3"></p>
+    </section>
+
+    <!-- Instructor Dashboard (hidden until logged in as instructor) -->
+    <section class="card shadow" id="instructorPanel" style="display:none;">
+      <div class="card-header bg-info text-white d-flex align-items-center">
+        <i class="bi bi-person-gear me-2"></i>
+        <h4 class="mb-0">Instructor Dashboard</h4>
+      </div>
+      <div class="card-body">
+        <form id="createCourseForm" class="mb-4">
+          <div class="row g-2">
+            <div class="col-md-6">
+              <label class="form-label">Course Title</label>
+              <input id="title" class="form-control" placeholder="e.g., JavaScript Basics" required />
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Price ($)</label>
+              <input id="price" type="number" min="0" step="0.01" class="form-control" required />
+            </div>
+            <div class="col-12">
+              <label class="form-label">Description</label>
+              <input id="desc" class="form-control" placeholder="Brief course description..." required />
+            </div>
+            <div class="col-12">
+              <label class="form-label">Content</label>
+              <textarea id="content" rows="3" class="form-control" placeholder="Course details..."></textarea>
+            </div>
+          </div>
+          <button class="btn btn-success w-100 mt-3">Create Course</button>
+          <p id="formMsg" class="text-center mt-2"></p>
+        </form>
+
+        <h5>Your Courses</h5>
+        <div id="myCourses"></div>
+
+        <h5 class="mt-4">Your Students</h5>
+        <div id="studentsList"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ✅ Scripts -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="/js/api.js"></script>
+  <script>
+    const listEl = document.getElementById('courseList');
+    const msgEl = document.getElementById('courseMsg');
+    const panel = document.getElementById('instructorPanel');
+    const myCoursesEl = document.getElementById('myCourses');
+    const studentsEl = document.getElementById('studentsList');
+
+    // ✅ Load Courses for All Users
+    (async function loadCourses() {
+      try {
+        const courses = await apiGet('/api/courses');
+        if (!courses.length) {
+          listEl.innerHTML = '<div class="alert alert-info text-center">No courses available yet.</div>';
+          return;
+        }
+
+        listEl.innerHTML = courses.map(c => `
+          <div class="card mb-3 shadow-sm">
+            <div class="card-body">
+              <h5 class="card-title">${c.title} <span class="badge bg-success">$${(c.price||0).toFixed(2)}</span></h5>
+              <p class="text-muted">${c.description || ''}</p>
+              ${c.instructor ? `<small class="text-muted">Instructor: ${c.instructor.name}</small><br>` : ''}
+              <div class="mt-3">
+                <a class="btn btn-outline-primary btn-sm me-2" href="/course.html?id=${c._id}">
+                  <i class="bi bi-eye"></i> View
+                </a>
+                <button data-id="${c._id}" class="btn btn-primary btn-sm buy-btn">
+                  <i class="bi bi-cart-plus"></i> Buy
+                </button>
+              </div>
+            </div>
+          </div>
+        `).join('');
+
+        document.querySelectorAll('.buy-btn').forEach(btn =>
+          btn.addEventListener('click', async e => {
+            const token = localStorage.getItem('token');
+            if (!token) return msgEl.textContent = 'Please login or register to purchase.';
+            const id = e.target.dataset.id;
+            try {
+              await apiPost('/api/enroll/' + id, {});
+              e.target.textContent = 'Purchased';
+              e.target.disabled = true;
+            } catch (err) {
+              msgEl.textContent = err.message;
+            }
+          })
+        );
+      } catch {
+        msgEl.textContent = 'Failed to load courses.';
+      }
+    })();
+
+    // ✅ Instructor Dashboard Initialization
+    (async function initInstructor() {
+      try {
+        const me = await apiGet('/api/auth/me');
+        if (me?.user?.role === 'instructor') {
+          panel.style.display = 'block';
+
+          // Load Instructor's Courses
+          async function loadMyCourses() {
+            const mine = await apiGet('/api/courses/mine/list');
+            if (!mine.length) {
+              myCoursesEl.innerHTML = '<div class="alert alert-info">You have not created any courses yet.</div>';
+              return;
+            }
+            myCoursesEl.innerHTML = mine.map(c => `
+              <div class="card mb-3">
+                <div class="card-body d-flex justify-content-between align-items-center">
+                  <div>
+                    <h6 class="mb-1">${c.title}</h6>
+                    <small class="text-muted">$${c.price}</small>
+                  </div>
+                  <div>
+                    <button data-id="${c._id}" class="btn btn-sm btn-danger del-btn">Delete</button>
+                  </div>
+                </div>
+              </div>
+            `).join('');
+
+            // Delete course
+            document.querySelectorAll('.del-btn').forEach(btn =>
+              btn.addEventListener('click', async e => {
+                if (confirm('Delete this course?')) {
+                  await apiDelete('/api/courses/' + e.target.dataset.id);
+                  loadMyCourses();
+                }
+              })
+            );
+          }
+
+          // Load Students Enrolled
+          async function loadStudents() {
+            try {
+              const res = await apiGet('/api/instructor/students');
+              if (!res.students?.length) {
+                studentsEl.innerHTML = '<div class="alert alert-info">No students enrolled yet.</div>';
+                return;
+              }
+              studentsEl.innerHTML = res.students.map(s => `
+                <div class="card p-3 mb-2">
+                  <h6>${s.student.name} <small class="text-muted">(${s.student.email})</small></h6>
+                  <p>Courses: ${s.courses.map(c => c.title).join(', ')}</p>
+                </div>
+              `).join('');
+            } catch {
+              studentsEl.innerHTML = '<div class="alert alert-danger">Failed to load students.</div>';
+            }
+          }
+
+          // Handle Course Creation
+          document.getElementById('createCourseForm').addEventListener('submit', async e => {
+            e.preventDefault();
+            const payload = {
+              title: title.value.trim(),
+              description: desc.value.trim(),
+              price: parseFloat(price.value),
+              content: content.value.trim()
+            };
+            const formMsg = document.getElementById('formMsg');
+            formMsg.textContent = '';
+            try {
+              await apiPost('/api/courses', payload);
+              formMsg.textContent = '✅ Course created successfully!';
+              loadMyCourses();
+              loadStudents();
+            } catch (err) {
+              formMsg.textContent = '❌ ' + err.message;
+            }
+          });
+
+          // Initial Loads
+          loadMyCourses();
+          loadStudents();
+        }
+      } catch {}
+    })();
+  </script>
+</body>
+</html>
